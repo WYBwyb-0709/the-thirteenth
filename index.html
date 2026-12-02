@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>像素机甲对决 · PIXEL MECH DUEL</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="480" height="270"></canvas>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- 标题 / 剧情模式入口（单人 / 双人入口已从 UI 移除，代码保留作调试） -->
+  <div id="screen-menu" class="screen">
+    <div class="menu-inner">
+      <div class="tag-row">
+        <span class="tag">STORY ONLY</span>
+        <span class="tag alt">XIII</span>
+      </div>
+      <h1>像素机甲对决</h1>
+      <p class="subtitle">THE THIRTEENTH · 第十三号</p>
+
+      <div class="modes story-only">
+        <button id="menu-start" class="mode-btn story-mode">
+          <span class="num">1</span>
+          <span class="label">开始剧情</span>
+          <span class="desc">第十三号试作机 · 五个结局 · 隐藏真结局</span>
+        </button>
+        <button id="menu-continue" class="mode-btn story-mode">
+          <span class="num">2</span>
+          <span class="label">继续</span>
+          <span class="desc" id="menu-continue-desc">暂无存档</span>
+        </button>
+        <button id="menu-codex" class="mode-btn story-mode">
+          <span class="num">3</span>
+          <span class="label">档案终端</span>
+          <span class="desc" id="menu-codex-desc">结局 · 记忆碎片 · 人物</span>
+        </button>
+      </div>
+
+      <div class="controls-grid single">
+        <div class="ctrl-card p1">
+          <h3>战斗操作 · AZURE-7</h3>
+          <ul>
+            <li><kbd>A</kbd><kbd>D</kbd><span>移动</span></li>
+            <li><kbd>W</kbd><span>跳跃 / 空中下劈</span></li>
+            <li><kbd>F</kbd><span>近战斩击</span></li>
+            <li><kbd>G</kbd><span>能量炮</span></li>
+            <li><kbd>H</kbd><span>防御（按住）</span></li>
+            <li><kbd>Space</kbd><span>必杀 · 离子超载斩</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="hint">剧情以选项推进 · 空格继续 · Esc 退出 · 起手格挡可完美反击</p>
+    </div>
+  </div>
+
+  <!-- 难度选择（点「开始剧情」后出现） -->
+  <div id="screen-diff" class="screen diff-screen hidden">
+    <div class="panel diff-panel">
+      <p class="tag">DIFFICULTY</p>
+      <h2>选择难度</h2>
+      <p class="codex-note">标准是本作的原始强度。轻松（保底）会降低挑战——敌方耐久 -25%、你受到的伤害 -30%——但不影响任何判定：真结局、结局解锁、彩蛋与碎片在两种难度下完全一致。</p>
+      <button id="diff-easy" class="action">轻松 · 保底（推荐）</button>
+      <button id="diff-standard" class="action ghost">标准 · 原设计</button>
+      <p class="diff-note">轻松：敌方耐久 -25% · 你受到的伤害 -30% · 护盾缓慢自动回复 · AI 反应变慢 · 战败无额外惩罚</p>
+      <button id="diff-back" class="action ghost small">返回标题</button>
+    </div>
+  </div>
+
+  <!-- 暂停 -->
+  <div id="screen-pause" class="screen hidden">
+    <div class="panel">
+      <p class="tag">PAUSED</p>
+      <h2>战斗暂停</h2>
+      <button id="btn-resume" class="action">继续战斗</button>
+      <button id="btn-easy" class="action ghost hidden">降低难度（轻松）</button>
+      <button id="btn-autoblock" class="action ghost hidden">自动格挡：关</button>
+      <button id="btn-restart" class="action ghost">重新开始</button>
+      <button id="btn-menu" class="action ghost">返回菜单</button>
+      <p class="hint">按 Esc 继续</p>
+    </div>
+  </div>
+
+  <!-- 结算 -->
+  <div id="screen-result" class="screen hidden">
+    <div class="panel">
+      <p class="tag">MATCH OVER</p>
+      <h2 id="result-title">AZURE-7 WINS</h2>
+      <p id="result-score" class="score">2 : 0</p>
+      <button id="btn-again" class="action">再来一局</button>
+      <button id="btn-result-menu" class="action ghost">返回菜单</button>
+      <p class="hint">按 R 再来一局 · Esc 返回菜单</p>
+    </div>
+  </div>
+
+  <!-- 剧情模式：对话演出层（背景由 Canvas 渲染） -->
+  <div id="screen-story" class="screen story-screen hidden">
+    <div class="story-vignette" aria-hidden="true"></div>
+
+    <div class="story-topbar">
+      <div class="story-loc">
+        <span id="story-chapter" class="story-chapter">序章 · 醒在霓虹屋顶</span>
+        <span id="story-stage" class="story-stage">ROOFTOP</span>
+      </div>
+      <div class="story-tools">
+        <span id="story-rel" class="story-rel"></span>
+        <span id="story-difficulty" class="story-diff-chip">标准</span>
+        <span id="story-progress" class="story-progress">记忆碎片 0 · 彩蛋 0/3</span>
+        <button id="story-think-btn" class="story-tool hidden">心声</button>
+        <button id="story-codex-btn" class="story-tool">档案</button>
+        <button id="story-exit-btn" class="story-tool danger">退出</button>
+      </div>
+    </div>
+
+    <div id="story-chapter-card" class="story-chapter-card hidden">
+      <p class="chapter-card-en" id="chapter-card-en">CHAPTER</p>
+      <h2 class="chapter-card-title" id="chapter-card-title"></h2>
+      <p class="chapter-card-note" id="chapter-card-note"></p>
+    </div>
+
+    <div class="story-dialogue" id="story-dialogue">
+      <div class="portrait-frame" id="story-portrait-frame">
+        <canvas id="story-portrait" width="64" height="64"></canvas>
+        <span class="portrait-scan" aria-hidden="true"></span>
+      </div>
+      <div class="dialogue-main">
+        <div class="speaker-row">
+          <span class="speaker-name" id="story-speaker">旁白</span>
+          <span class="speaker-role" id="story-role"></span>
+        </div>
+        <p class="dialogue-text" id="story-text"></p>
+        <p class="story-inner hidden" id="story-inner"></p>
+        <div class="story-choices" id="story-choices"></div>
+        <div class="dialogue-foot">
+          <span class="signal" id="story-signal">SIGNAL OK</span>
+          <span id="story-typing-hint" class="typing-hint hidden">点击继续 · 显示全文</span>
+          <button id="story-next" class="story-next">点击继续 <span>▼</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="battle-card hidden" id="story-battle-card">
+      <p class="tag" id="battle-tag">COMBAT</p>
+      <h2 id="battle-title">遭遇战</h2>
+      <p class="battle-stage" id="battle-stage"></p>
+      <p class="battle-intro" id="battle-intro"></p>
+      <button class="action" id="battle-start">出 战</button>
+      <button class="action ghost hidden" id="battle-skip">回 避</button>
+    </div>
+
+    <div class="story-toast hidden" id="story-toast"></div>
+
+    <!-- 战败节拍：黑屏 + 熄屏提示，点击可跳过 -->
+    <div id="story-defeat" class="story-defeat hidden" aria-live="polite">
+      <div class="defeat-body">
+        <p class="defeat-code" id="defeat-code">SIGNAL LOST</p>
+        <p class="defeat-text" id="defeat-text"></p>
+        <p class="defeat-hint hidden" id="defeat-hint">点击跳过</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 战中台词层（独立于剧情对话层：战斗时剧情层会隐藏） -->
+  <div class="story-bark hidden" id="battle-bark">
+    <span class="bark-name" id="bark-name"></span>
+    <span class="bark-text" id="bark-text"></span>
+  </div>
+
+  <!-- 战斗辅助：必杀就绪提示 -->
+  <div class="battle-ready hidden" id="battle-ready">
+    <span class="ready-dot" aria-hidden="true"></span>必杀就绪 · Space
+  </div>
+
+  <!-- 剧情模式：结局 -->
+  <div id="screen-story-end" class="screen hidden">
+    <canvas id="ending-canvas" width="480" height="270" aria-hidden="true"></canvas>
+    <div class="ending-letterbox" aria-hidden="true"></div>
+    <div class="ending-grain" aria-hidden="true"></div>
+    <div class="ending-card">
+      <p class="tag" id="ending-code">ENDING 01</p>
+      <h2 id="ending-name">结局</h2>
+      <p class="ending-sub" id="ending-sub"></p>
+      <p class="ending-quote" id="ending-quote"></p>
+      <details class="ending-archive">
+        <summary>档案补记 <span>完整记录 · 本轮数据</span></summary>
+        <p class="ending-desc" id="ending-desc"></p>
+        <div class="ending-stats" id="ending-stats"></div>
+      </details>
+      <div class="ending-actions">
+        <button id="ending-review" class="action ghost">本轮回顾</button>
+        <button id="ending-codex" class="action ghost">档案 · 结局图鉴</button>
+        <button id="ending-restart" class="action">重新开始剧情</button>
+        <button id="ending-menu" class="action ghost">返回标题</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 档案终端（结局 / 彩蛋 / 人物 / 旗标记录） -->
+  <div id="story-modal" class="story-modal hidden">
+    <div class="codex-panel">
+      <div class="codex-head">
+        <div>
+          <p class="tag">ARCHIVE</p>
+          <h2>档案终端</h2>
+        </div>
+        <div class="codex-actions">
+          <button id="codex-wipe" class="codex-wipe" title="删除本地存档">清除存档</button>
+          <button id="story-modal-close" class="codex-close" aria-label="关闭">×</button>
+        </div>
+      </div>
+      <div class="codex-tabs">
+        <button class="codex-tab active" data-tab="endings">结局</button>
+        <button class="codex-tab" data-tab="fragments">记忆碎片</button>
+        <button class="codex-tab" data-tab="eggs">彩蛋</button>
+        <button class="codex-tab" data-tab="npcs">人物</button>
+        <button class="codex-tab" data-tab="review">回顾</button>
+        <button class="codex-tab" data-tab="flags">记录</button>
+      </div>
+      <div class="codex-body" id="story-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 首次操作指引（只出现一次） -->
+  <div id="story-guide" class="story-modal hidden">
+    <div class="panel guide-panel">
+      <p class="tag">HOW TO PLAY</p>
+      <h2>三十秒上手</h2>
+      <ul class="guide-list">
+        <li><b>点击</b> 或 <b>空格</b>：推进对话。文字还没打完时点一下会立刻显示全文，然后出现闪烁的「点击继续 ▼」。</li>
+        <li><b>数字键 1–5</b> 或直接点击：选择选项。亮边框＝可用，灰色＋锁标记＝条件未满足，会写明原因。</li>
+        <li><b>战斗</b>：WASD 移动跳跃 · F 近战 · G 能量炮 · H 格挡 · Space 必杀（就绪时屏幕左下会提示）。</li>
+        <li>敌方攻击命中前 0.3 秒，主角身侧会出现收缩红圈——那是完美格挡窗口。</li>
+        <li><b>Esc</b>：战斗中暂停，可以随时「降低难度（轻松）」或打开「自动格挡」。</li>
+      </ul>
+      <button id="guide-close" class="action">知道了</button>
+    </div>
+  </div>
+
+  <!-- 连续战败 3 次后的保底面板 -->
+  <div id="story-bail" class="story-modal hidden">
+    <div class="panel bail-panel">
+      <p class="tag">SAFETY NET</p>
+      <h2>连续战败 3 次</h2>
+      <p id="bail-text" class="codex-note"></p>
+      <button id="bail-skip" class="action">保底跳过（机体轻度受损）</button>
+      <button id="bail-retry" class="action ghost">再试一次</button>
+      <p class="diff-note">跳过不会阻塞主线；回顾里只会记一行「本局借过频道」，不影响结局、评价或解锁。</p>
+    </div>
+  </div>
+
+  <!-- 退出 / 开新档确认（复用同一面板，文案由 js 切换） -->
+  <div id="story-confirm" class="story-modal hidden">
+    <div class="panel">
+      <p class="tag">CONFIRM</p>
+      <h2 id="confirm-title">退出剧情？</h2>
+      <p id="confirm-text" class="codex-note">已自动保存当前进度，可在标题画面「继续」；已解锁的结局和彩蛋会保留在本地。</p>
+      <button id="confirm-exit" class="action">退出到标题</button>
+      <button id="confirm-cancel" class="action ghost">继续剧情</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/font.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/fighter.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/render.js"></script>
+<script src="js/game.js"></script>
+<script src="art/portraits.js"></script>
+<script src="js/story-data.js"></script>
+<script src="js/story.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

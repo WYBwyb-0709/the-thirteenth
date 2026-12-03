@@ -1177,11 +1177,20 @@ kbd{
   background: linear-gradient(160deg, rgba(8, 12, 32, .93), rgba(4, 5, 14, .96));
   border-top: 1px solid rgba(56, 244, 255, .55);
   border-bottom: 1px solid rgba(56, 244, 255, .55);
-  box-shadow: 0 0 30px rgba(56, 244, 255, .14);
+  box-shadow: 0 0 0 100vmax rgba(2, 4, 10, .52), 0 0 30px rgba(56, 244, 255, .14);
   pointer-events: none;
   animation: chapterIn .45s ease-out;
 }
 .story-chapter-card.hidden{ display: none; }
+.story-chapter-card::after{
+  content: "点击跳过";
+  position: absolute;
+  right: 14px;
+  bottom: 8px;
+  font-size: 9px;
+  letter-spacing: .12em;
+  color: rgba(127, 240, 255, .55);
+}
 .chapter-card-en{
   margin: 0 0 4px;
   font-family: Consolas, "Courier New", monospace;

@@ -199,6 +199,8 @@ class StoryMode {
     this.stage = 'rooftop';
     this.portraitId = null;
     this.time = 0;
+    this.advanceLock = 0;
+    this.chapterHold = false;
     this.flags = {};
     this.counts = {};
     this.eggs = {};
@@ -517,6 +519,8 @@ class StoryMode {
     this.codexPage = 0;
     this.cardVisible = false;
     this.choicesVisible = false;
+    this.advanceLock = 0;
+    this.chapterHold = false;
     this.resetDefeatBeat();
 
     this.els.endScreen.classList.add('hidden');
@@ -588,6 +592,8 @@ class StoryMode {
     this.time = 0;
     this.cardVisible = false;
     this.choicesVisible = false;
+    this.advanceLock = 0;
+    this.chapterHold = false;
     this.endingId = '';
     this.endingTime = 0;
     this.resetDefeatBeat();
@@ -813,14 +819,28 @@ class StoryMode {
     this.els.chapterTitle.textContent = chapter;
     this.els.chapterNote.textContent = meta.note;
     this.els.chapterCard.classList.remove('hidden');
+    this.els.dialogue.classList.add('hidden');
+    this.els.typingHint.classList.add('hidden');
+    this.els.next.classList.add('hidden');
     this.chapterCardTimer = 2.6;
+    this.chapterHold = true;
+    this.advanceLock = 0;
     SFX.bell();
+  }
+
+  /** 收起章节卡：点击跳过或计时结束，恢复打字与输入 */
+  hideChapterCard() {
+    this.chapterCardTimer = 0;
+    this.chapterHold = false;
+    this.els.chapterCard.classList.add('hidden');
+    this.els.dialogue.classList.remove('hidden');
+    if (this.typing && this.active) this.els.typingHint.classList.remove('hidden');
   }
 
   tickChapterCard(dt) {
     if (this.chapterCardTimer <= 0) return;
     this.chapterCardTimer -= dt;
-    if (this.chapterCardTimer <= 0) this.els.chapterCard.classList.add('hidden');
+    if (this.chapterCardTimer <= 0) this.hideChapterCard();
   }
 
   /** 可选心声 / 内心独白 */
@@ -870,10 +890,11 @@ class StoryMode {
     this.shown = 0;
     this.charTime = 0;
     this.typing = true;
+    this.advanceLock = 0;
     this.choicesVisible = false;
     this.els.text.textContent = '';
     this.els.next.classList.add('hidden');
-    this.els.typingHint.classList.remove('hidden');
+    this.els.typingHint.classList.toggle('hidden', this.chapterHold);
     this.els.dialogue.classList.add('typing');
     this.els.speaker.textContent = npc.name || '旁白';
     this.els.speaker.style.color = npc.color;
@@ -920,11 +941,13 @@ class StoryMode {
 
   update(dt) {
     this.time += dt;
+    if (this.advanceLock > 0) this.advanceLock = Math.max(0, this.advanceLock - dt);
     if (this.defeatTimer > 0) {
       this.tickDefeat(dt);
       return;
     }
     this.tickChapterCard(dt);
+    if (this.chapterHold) return;
     if (!this.game.running) {
       const f = this.game.fighters[0];
       f.animTime += dt;
@@ -965,6 +988,8 @@ class StoryMode {
   completeLine() {
     this.shown = this.fullText.length;
     this.typing = false;
+    // 刚补全整句时给一个很短的输入锁，避免连点直接跳掉下一句
+    this.advanceLock = 0.35;
     this.renderText();
     this.els.text.classList.remove('typing');
     this.els.typingHint.classList.add('hidden');
@@ -986,6 +1011,11 @@ class StoryMode {
         !this.els.modal.classList.contains('hidden') ||
         !this.els.guide.classList.contains('hidden') ||
         !this.els.bail.classList.contains('hidden')) return;
+    if (this.chapterHold) {
+      this.hideChapterCard();
+      return;
+    }
+    if (this.advanceLock > 0) return;
     if (this.choicesVisible) return;
     if (this.typing) {
       this.completeLine();

@@ -244,6 +244,8 @@ async function findTarget() {
 
     /* ================= 3. 打字机 + 继续提示 ================= */
     console.log('[3] 打字机与继续提示');
+    await evalExpr('storyMode.hideChapterCard(); 0');
+    await sleep(50);
     const typingBefore = await evalExpr('(function(){ return { typing: storyMode.typing,' +
       ' hint: !document.getElementById("story-typing-hint").classList.contains("hidden"),' +
       ' nextHidden: document.getElementById("story-next").classList.contains("hidden"),' +
